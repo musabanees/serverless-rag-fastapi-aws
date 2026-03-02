@@ -1,8 +1,16 @@
 from dataclasses import dataclass
 from typing import List
-from langchain.prompts import ChatPromptTemplate
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_openai import ChatOpenAI 
 from langchain_aws import ChatBedrock
 from rag_app.get_chroma_db import get_chroma_db
+from dotenv import load_dotenv
+
+import os
+load_dotenv()  
+
+OPEN_AI_API_KEY = os.getenv("OPENAI_API_KEY")
+OPEN_AI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
 PROMPT_TEMPLATE = """
 Answer the question based only on the following context:
@@ -14,7 +22,7 @@ Answer the question based only on the following context:
 Answer the question based on the above context: {question}
 """
 
-BEDROCK_MODEL_ID = "anthropic.claude-3-haiku-20240307-v1:0"
+BEDROCK_MODEL_ID = "amazon.titan-embed-text-v2:0"
 
 
 @dataclass
@@ -34,7 +42,13 @@ def query_rag(query_text: str) -> QueryResponse:
     prompt = prompt_template.format(context=context_text, question=query_text)
     print(prompt)
 
-    model = ChatBedrock(model_id=BEDROCK_MODEL_ID)
+    # model = ChatBedrock(model_id=BEDROCK_MODEL_ID)
+    model = ChatOpenAI(
+        model=OPEN_AI_MODEL,
+        temperature=0.4,
+        max_tokens=200,
+        api_key=OPEN_AI_API_KEY
+    )
     response = model.invoke(prompt)
     response_text = response.content
 

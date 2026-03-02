@@ -36,6 +36,12 @@ Put all the PDF source files you want into `image/src/data/source/`. Then go `im
 python populate_database.py --reset
 ```
 
+Search for the embedding models in the region
+
+```sh
+aws bedrock list-foundation-models --region eu-west-2 --query "modelSummaries[?contains(modelId, 'embed')].[modelId]"
+```
+
 ### Running the App
 
 ```sh
@@ -77,6 +83,14 @@ This will build the image (using linux amd64 as the platform — we need this fo
 ```sh
 # Run the container using command `python app_work_handler.main`
 docker run --rm -it \
+    --entrypoint python \
+    --env-file .env \
+    aws_rag_app app_work_handler.py
+```
+or
+
+```sh
+docker run --rm -p 8000:8000 \
     --entrypoint python \
     --env-file .env \
     aws_rag_app app_work_handler.py

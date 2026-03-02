@@ -1,6 +1,6 @@
-from langchain_aws import BedrockEmbeddings
-
+import os
+from langchain_openai import OpenAIEmbeddings
 
 def get_embedding_function():
-    embeddings = BedrockEmbeddings()
-    return embeddings
+    embedding_model = os.environ.get("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
+    return OpenAIEmbeddings(model=embedding_model)

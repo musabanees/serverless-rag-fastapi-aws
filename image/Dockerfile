@@ -6,8 +6,11 @@ COPY requirements.txt ${LAMBDA_TASK_ROOT}
 # Required to make SQLlite3 work for Chroma.
 RUN pip install pysqlite3-binary
 
+# Upgrade pip tooling first so wheels are used when available
+RUN python -m pip install --upgrade pip setuptools wheel
+
 # Install the specified packages
-RUN pip install -r requirements.txt --upgrade
+RUN pip install -r requirements.txt 
 
 # For local testing.
 EXPOSE 8000
@@ -16,7 +19,7 @@ EXPOSE 8000
 ENV IS_USING_IMAGE_RUNTIME=True
 
 # Copy all files in ./src
-COPY src/* ${LAMBDA_TASK_ROOT}
+COPY src/ ${LAMBDA_TASK_ROOT}/
 COPY src/rag_app ${LAMBDA_TASK_ROOT}/rag_app
 COPY src/data/chroma ${LAMBDA_TASK_ROOT}/data/chroma
 

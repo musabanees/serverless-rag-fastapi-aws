@@ -31,7 +31,7 @@ def get_query_endpoint(query_id: str) -> QueryModel:
 
 
 @app.post("/submit_query")
-def submit_query_endpoint(request: SubmitQueryRequest) -> QueryModel:
+def submit_query_endpoint(request: SubmitQueryRequest) ->  QueryModel:
     # Create the query item, and put it into the data-base.
     new_query = QueryModel(query_text=request.query_text)
 

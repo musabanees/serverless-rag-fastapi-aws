@@ -1,16 +1,19 @@
 import argparse
 import os
 import shutil
+import time, random
+
 from langchain_community.document_loaders import PyPDFDirectoryLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain.schema.document import Document
+from langchain_core.documents import Document
 from langchain_community.vectorstores import Chroma
 
 from src.rag_app.get_embedding_function import get_embedding_function
+from dotenv import load_dotenv
+load_dotenv()
 
-
-CHROMA_PATH = "src/data/chroma"
-DATA_SOURCE_PATH = "src/data/source"
+CHROMA_PATH = "image/src/data/chroma"
+DATA_SOURCE_PATH = "image/src/data/source"
 
 
 def main():

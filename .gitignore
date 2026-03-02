@@ -1,10 +1,47 @@
-*.pyc
-**/chroma
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+venv/
+.venv/
 env/
-.env
+*.egg-info/
+dist/
+build/
+.pytest_cache/
 
-# Some files generated for tutorial.
-original_reqs.txt
-filtered_reqs.txt
-pip_freeze.txt
-generate_reqs.py
+# Environment variables - NEVER commit these
+.env
+.env.*
+!.env.example
+
+# Vector Database (Chroma) - rebuilt via populate_database.py
+image/src/data/chroma/
+
+# AWS CDK
+rag-cdk-infra/cdk.out/
+rag-cdk-infra/node_modules/
+rag-cdk-infra/*.js
+rag-cdk-infra/*.d.ts
+!rag-cdk-infra/jest.config.js
+
+# AWS credentials
+.aws/
+*.pem
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+*.tar
+
+# Logs
+*.log
+logs/
