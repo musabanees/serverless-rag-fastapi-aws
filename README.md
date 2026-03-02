@@ -1,140 +1,116 @@
-# Deploy RAG/AI App To AWS
+# Deploy OpenAI-Powered RAG App to AWS
+
+## Introduction
+
+This project is a **Retrieval-Augmented Generation (RAG)** application designed for high scalability and low cost on **AWS Serverless** infrastructure. It allows users to query their own PDF documents using a combination of a local vector database (**ChromaDB**) and **OpenAI's** cutting-edge language models.
+
+By leveraging **AWS Lambda Function URLs**, this application provides a public API endpoint without the complexity or cost of a traditional API Gateway. The architecture is split into two phases: a synchronous API for immediate testing and an asynchronous worker pattern for production-grade, long-running AI generations.
+
+---
+
+## Brief Architecture
+
+The application is built using a "Producer-Consumer" pattern to handle the potential latency of LLM responses.
+
+* **API Lambda (FastAPI):** Acts as the entry point. It receives a user query, generates a unique ID, stores the initial request in **DynamoDB**, and triggers the Worker.
+* **Worker Lambda:** The "brain" of the operation. It performs the similarity search against the **ChromaDB** index (bundled within the Docker image) and sends the context to **OpenAI** (GPT-4o-mini).
+* **DynamoDB:** Acts as the state manager, storing the query, the retrieved sources, and the final AI-generated response.
+* **ChromaDB:** A vector database embedded inside the Lambda's Docker container, providing fast, local document retrieval.
+
+---
 
 ## Getting Started
 
-### Configure AWS
+### 1. Prerequisites
 
-You need to have an AWS account, and AWS CLI set up on your machine. You'll also need to have Bedrock enabled on AWS (and granted model access to Claude or whatever you want to use).
+* **AWS CLI** configured with appropriate permissions.
+* **Docker Desktop** installed and running (required for building the Lambda images).
+* **Node.js & CDK** installed (`npm install -g aws-cdk`).
+* **OpenAI API Key** with available credits.
 
-### Update .env File with AWS Credentials
+### 2. Local Environment Setup
 
-Create a file named `.env` in `image/`. Do NOT commit the file to `.git`. The file should have content like this:
+Before deploying, set your OpenAI credentials in your terminal. This allows the CDK to pass these values to the AWS Lambda environment during the build process.
+
+```bash
+# Set your OpenAI API Key
+export OPENAI_API_KEY='sk-xxxx'
+
+# Set your preferred models
+export OPENAI_MODEL='gpt-4o-mini'
+export OPENAI_EMBEDDING_MODEL='text-embedding-3-small'
 
 ```
-AWS_ACCESS_KEY_ID=XXXXX
-AWS_SECRET_ACCESS_KEY=XXXXX
-AWS_DEFAULT_REGION=us-east-1
-TABLE_NAME=YourTableName
-```
 
-This will be used by Docker for when we want to test the image locally. The AWS keys are just your normal AWS credentials and region you want to run this in (even when running locally you will still need access to Bedrock LLM and to the DynamoDB table to write/read the data).
+### 3. Build the Vector Database
 
-You'll also need a TABLE_NAME for the DynamoDB table for this to work (so you'll have to create that first).
+Place your source PDFs in `image/src/data/source/`. Then, populate the local ChromaDB index:
 
-### Installing Requirements
-
-```sh
+```bash
+# Install Python dependencies
 pip install -r image/requirements.txt
-```
 
-### Building the Vector DB
-
-Put all the PDF source files you want into `image/src/data/source/`. Then go `image` and run:
-
-```sh
-# Use "--reset" if you want to overwrite an existing DB.
+# Create the vector database
+# Use "--reset" to clear an existing database
 python populate_database.py --reset
+
 ```
 
-Search for the embedding models in the region
+### 4. Local Testing
 
-```sh
-aws bedrock list-foundation-models --region eu-west-2 --query "modelSummaries[?contains(modelId, 'embed')].[modelId]"
-```
+You can run the FastAPI server locally to test the logic before pushing to AWS:
 
-### Running the App
-
-```sh
-# Execute from image/src directory
+```bash
+# Navigate to the source directory
 cd image/src
-python rag_app/query_rag.py "how much does a landing page cost?"
-```
 
-Example output:
-
-```text
-Answer the question based on the above context: How much does a landing page cost to develop?
-
-Response:  Based on the context provided, the cost for a landing page service offered by Galaxy Design Agency is $4,820. Specifically, under the "Our Services" section, it states "Landing Page for Small Businesses ($4,820)" when describing the landing page service. So the cost listed for a landing page is $4,820.
-Sources: ['src/data/source/galaxy-design-client-guide.pdf:1:0', 'src/data/source/galaxy-design-client-guide.pdf:7:0', 'src/data/source/galaxy-design-client-guide.pdf:7:1']
-```
-
-### Starting FastAPI Server
-
-```sh
-# From image/src directory.
+# Start the server
 python app_api_handler.py
+
 ```
 
-Then go to `http://0.0.0.0:8000/docs` to try it out.
+Visit `http://localhost:8000/docs` to interact with the API via Swagger UI.
 
-## Using Docker Image
+---
 
-### Build and Test the Image Locally
+## Deployment to AWS
 
-These commands can be run from `image/` directory to build, test, and serve the app locally.
+The infrastructure is managed via **AWS CDK**. Ensure your environment is bootstrapped for your target region (e.g., `eu-west-2` or `us-east-1`).
 
-```sh
-docker build --platform linux/amd64 -t aws_rag_app .
-```
+### Step 1: Install CDK Dependencies
 
-This will build the image (using linux amd64 as the platform — we need this for `pysqlite3` for Chroma).
-
-```sh
-# Run the container using command `python app_work_handler.main`
-docker run --rm -it \
-    --entrypoint python \
-    --env-file .env \
-    aws_rag_app app_work_handler.py
-```
-or
-
-```sh
-docker run --rm -p 8000:8000 \
-    --entrypoint python \
-    --env-file .env \
-    aws_rag_app app_work_handler.py
-```
-
-This will test the image, seeing if it can run the RAG/AI component with a hard-coded question (see ` app_work_handler.py`). But since it uses Bedrock as the embeddings and LLM platform, you will need an AWS account and have all the environment variables for your access set (`AWS_ACCESS_KEY_ID`, etc).
-
-You will also need to have Bedrock's models enabled and granted for the region you are running this in.
-
-## Running Locally as a Server
-
-Assuming you've build the image from the previous step.
-
-```sh
-docker run --rm -p 8000:8000 \
-    --entrypoint python \
-    --env-file .env \
-    aws_rag_app app_api_handler.py
-```
-
-## Testing Locally
-
-After running the Docker container on localhost, you can access an interactive API page locally to test it: `http://0.0.0.0:8000/docs`.
-
-```sh
-curl -X 'POST' \
-  'http://0.0.0.0:8000/submit_query' \
-  -H 'accept: application/json' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "query_text": "How much does a landing page for a small business cost?"
-}'
-```
-
-## Deploy to AWS
-
-I have put all the AWS CDK files into `rag-cdk-infra/`. Go into the folder and install the Node dependencies.
-
-```sh
+```bash
+cd rag-cdk-infra
 npm install
+
 ```
 
-Then run this command to deploy it (assuming you have AWS CLI already set up, and AWS CDK already bootstrapped). I recommend deploying to `us-east-1` to start with (since all the AI models are there).
+### Step 2: Deploy
 
-```sh
-cdk deploy
+This command builds the Docker image, pushes it to ECR, and provisions the Lambda functions and DynamoDB table.
+
+```bash
+npx cdk deploy
+
 ```
+
+### Step 3: Accessing the API
+
+Once the deployment is complete, the terminal will output a `FunctionUrl`. You can test your live RAG app using `curl`:
+
+```bash
+curl -X 'POST' \
+  'https://<YOUR_LAMBDA_URL>.lambda-url.<REGION>.on.aws/submit_query' \
+  -H 'Content-Type: application/json' \
+  -d '{ "query_text": "What is the price of a landing page?" }'
+
+```
+
+---
+
+## Project Structure
+
+* `image/src/rag_app/`: Core RAG logic (ChromaDB & OpenAI integration).
+* `image/src/app_api_handler.py`: FastAPI entry point.
+* `image/src/app_work_handler.py`: Background worker logic.
+* `rag-cdk-infra/`: Infrastructure as Code (AWS CDK in TypeScript).
